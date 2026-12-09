@@ -91,7 +91,7 @@ map_serial_ports() {
         ln -sfn "$dev" "$dd/com$n"
         printf '"\\\\Device\\\\CarbideSerial%d"="COM%d"\n' "$n" "$n" >> "$reg"
         if [ ! -r "$dev" ] || [ ! -w "$dev" ]; then
-            log "WARNING: no read/write access to $dev — add your user to the" \
+            log "WARNING: no read/write access to $dev. Add your user to the" \
                 "'dialout' (Debian/Ubuntu/Fedora) or 'uucp' (Arch) group and log in again"
         fi
         log "mapped $dev -> COM$n"
@@ -101,7 +101,7 @@ map_serial_ports() {
     if [ "$found" = 1 ]; then
         wine regedit /S "$reg" || true
     else
-        log "no USB serial devices found — connect the machine before launching"
+        log "no USB serial devices found: connect the machine before launching"
     fi
     rm -f "$reg"
 }
