@@ -13,21 +13,21 @@ ships a new build.
 
 ```sh
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-flatpak install --user https://adman234.github.io/carbide-motion-fp/carbide-motion.flatpakref
+flatpak install --user https://columbiagadgetworks.github.io/carbide-motion-fp/carbide-motion.flatpakref
 ```
 
 If the repo is unsigned (no `FLATPAK_GPG_PRIVATE_KEY` secret configured, see below), add the
 remote manually instead:
 
 ```sh
-flatpak remote-add --user --no-gpg-verify carbide-motion https://adman234.github.io/carbide-motion-fp/repo/
+flatpak remote-add --user --no-gpg-verify carbide-motion https://columbiagadgetworks.github.io/carbide-motion-fp/repo/
 flatpak install --user carbide-motion io.github.adman234.CarbideMotion
 ```
 
 Updates then arrive through the normal `flatpak update` (or GNOME Software / Discover).
 
-Each build is also attached to a [GitHub release](https://github.com/adman234/carbide-motion-fp/releases)
-as a single-file `.flatpak` bundle (`flatpak install --user CarbideMotion-<build>.flatpak`).
+There is no single-file `.flatpak` bundle: the Carbide Motion installer is downloaded on your
+machine at install time (Flatpak extra-data), and a bundle cannot carry that, so install from the repo above.
 
 ### Serial port / machine connection
 
@@ -52,9 +52,8 @@ Debugging: `flatpak run --env=WINEDEBUG=err+all io.github.adman234.CarbideMotion
    scrapes carbide3d.com's download pages for `CarbideMotion-<build>.exe` links, picks the
    highest build, downloads it to compute sha256/size, rewrites the pinned values in the
    manifest + metainfo, and commits the change.
-2. **build** runs `flatpak-builder` (Wine base app `org.winehq.Wine` from Flathub), does a smoke
-   install that fetches and verifies the real installer, builds an OSTree repo + `.flatpak` bundle,
-   and creates a GitHub release.
+2. **build** runs `flatpak-builder` (Wine base app `org.winehq.Wine` from Flathub) into an OSTree
+   repo, then does a smoke install from that repo that fetches and verifies the real installer.
 3. **deploy** publishes the OSTree repo to GitHub Pages, which is what `flatpak update` pulls from.
 
 Manual runs (*Actions → Carbide Motion Flatpak → Run workflow*) can pin an explicit

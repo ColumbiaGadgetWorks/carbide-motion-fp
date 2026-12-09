@@ -130,16 +130,12 @@ jobs:
             --title="Carbide Motion (unofficial)" \
             ${{ steps.gpg.outputs.args }} site/repo
 
-      - name: Create single-file bundle
+      # No single-file .flatpak bundle: the installer is extra-data (fetched on each machine), and a
+      # bundle cannot carry extra-data ("Extra data missing in detached metadata" on install).
+      - name: Smoke test install from the built repo (downloads + verifies the official installer)
         run: |
-          flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
-            ${{ steps.gpg.outputs.args }} \
-            site/repo "CarbideMotion-${{ needs.check.outputs.version }}.flatpak" "$APP_ID" "$FLATPAK_BRANCH"
-
-      - name: Smoke test install (downloads + verifies the official installer)
-        run: |
-          flatpak install --user --noninteractive --assumeyes \
-            "CarbideMotion-${{ needs.check.outputs.version }}.flatpak"
+          flatpak remote-add --user --no-gpg-verify --if-not-exists smoke-test site/repo
+          flatpak install --user --noninteractive --assumeyes smoke-test "$APP_ID"
           flatpak info --user "$APP_ID"
           test -s "$(flatpak info --user --show-location "$APP_ID")/files/extra/CarbideMotionSetup.exe"
 
@@ -180,21 +176,6 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
-
-      - name: Publish GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.check.outputs.version }}
-        run: |
-          TAG="carbide-motion-${VERSION}"
-          FILE="CarbideMotion-${VERSION}.flatpak"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$FILE" --clobber
-          else
-            gh release create "$TAG" "$FILE" --target "${{ needs.check.outputs.sha }}" \
-              --title "Carbide Motion ${VERSION}" \
-              --notes "Flatpak wrapper for Carbide Motion build ${VERSION} (Windows build under Wine). The installer itself is downloaded from carbide3d.com at install time."
-          fi
 
   deploy:
     needs: build
