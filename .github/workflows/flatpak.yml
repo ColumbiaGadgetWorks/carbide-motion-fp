@@ -121,6 +121,7 @@ jobs:
 
       - name: Build
         run: |
+          mkdir -p site  # newer flatpak-builder no longer creates the repo's parent folder
           flatpak-builder --user --install-deps-from=flathub --force-clean \
             --default-branch="$FLATPAK_BRANCH" \
             --repo=site/repo ${{ steps.gpg.outputs.args }} \
