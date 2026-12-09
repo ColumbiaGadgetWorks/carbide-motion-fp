@@ -21,8 +21,10 @@ on:
         type: boolean
         default: false
 
+# The default-branch ruleset only lets deploy keys push to main, so the check job pushes a new
+# pin with the deploy key PUSH_DEPLOY_KEY from the push-to-default environment (main only).
 permissions:
-  contents: write
+  contents: read
   pages: write
   id-token: write
 
@@ -42,8 +44,11 @@ jobs:
       version: ${{ steps.update.outputs.version }}
       sha: ${{ steps.commit.outputs.sha }}
     timeout-minutes: 60
+    environment: push-to-default
     steps:
       - uses: actions/checkout@v4
+        with:
+          ssh-key: ${{ secrets.PUSH_DEPLOY_KEY }}
 
       - name: Check carbide3d.com for a new Windows build
         id: update
@@ -63,7 +68,8 @@ jobs:
           if [ "${{ steps.update.outputs.changed }}" = "true" ] && ! git diff --quiet; then
             git config user.name  "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -am "Update Carbide Motion to ${{ steps.update.outputs.version }}"
+            # [skip ci]: this run builds the new pin itself; without it the push starts a second build.
+            git commit -am "Update Carbide Motion to ${{ steps.update.outputs.version }} [skip ci]"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
