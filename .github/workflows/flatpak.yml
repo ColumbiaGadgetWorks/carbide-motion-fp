@@ -6,6 +6,9 @@ on:
   push:
     branches: [main]
     paths-ignore: ['README.md']
+  # PRs build and smoke-test the flatpak at the PR's pin, without updating the pin or deploying.
+  pull_request:
+    paths-ignore: ['README.md']
   workflow_dispatch:
     inputs:
       installer_url:
@@ -25,12 +28,10 @@ on:
 # pin with the deploy key PUSH_DEPLOY_KEY from the push-to-default environment (main only).
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: flatpak-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   APP_ID: io.github.adman234.CarbideMotion
@@ -38,6 +39,7 @@ env:
 
 jobs:
   check:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     outputs:
       build: ${{ steps.decide.outputs.build }}
@@ -87,13 +89,14 @@ jobs:
 
   build:
     needs: check
-    if: needs.check.outputs.build == 'true'
+    # check is skipped on PRs, so without !cancelled() the build would be skipped too.
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.check.outputs.build == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.check.outputs.sha }}
+          ref: ${{ needs.check.outputs.sha || github.sha }}
 
       - name: Install flatpak tooling
         run: |
@@ -104,6 +107,7 @@ jobs:
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 
       - name: Import signing key
+        if: github.event_name != 'pull_request'
         id: gpg
         env:
           GPG_PRIVATE_KEY: ${{ secrets.FLATPAK_GPG_PRIVATE_KEY }}
@@ -179,13 +183,18 @@ jobs:
           <p>See <a href="https://github.com/${GITHUB_REPOSITORY}">the repository</a> for details.</p>
           EOF
 
-      - uses: actions/upload-pages-artifact@v3
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
         with:
           path: site
 
   deploy:
     needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' && github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
